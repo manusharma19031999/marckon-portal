@@ -7,17 +7,66 @@ export default function LoginPage({ onSwitchToSignup }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [info, setInfo] = useState("");
   const [busy, setBusy] = useState(false);
 
   const handleLogin = async (e) => {
     e.preventDefault();
     setError("");
+    setInfo("");
     setBusy(true);
     const { error } = await supabase.auth.signInWithPassword({
       email,
       password,
     });
     if (error) setError(error.message);
+    setBusy(false);
+  };
+
+  const handleForgotPassword = async () => {
+    setError("");
+    setInfo("");
+    const cleanEmail = email.trim().toLowerCase();
+
+    if (!cleanEmail) {
+      setError(
+        'Enter your work email above first, then click "Forgot password?".',
+      );
+      return;
+    }
+
+    setBusy(true);
+
+    const { data: exists, error: rpcError } = await supabase.rpc(
+      "check_email_exists",
+      {
+        lookup_email: cleanEmail,
+      },
+    );
+
+    if (rpcError) {
+      setError(rpcError.message);
+      setBusy(false);
+      return;
+    }
+
+    if (!exists) {
+      setError("No account found with this email.");
+      setBusy(false);
+      return;
+    }
+
+    const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
+      redirectTo: `${window.location.origin}/`,
+    });
+
+    if (error) {
+      setError(error.message);
+    } else {
+      setInfo(
+        `Password reset link sent to ${cleanEmail}. Check your inbox (and spam folder).`,
+      );
+    }
     setBusy(false);
   };
 
@@ -47,7 +96,7 @@ export default function LoginPage({ onSwitchToSignup }) {
               Welcome back to your campaign console.
             </h1>
             <p className="text-indigo-100 text-sm leading-relaxed max-w-md">
-              Monitor live Proof-of-Play telemetry, manage your Full HD standee
+              Monitor live Proof-of-Play telemetry, manage your 9:16 standee
               creatives, and track real-world impressions across Jaipur venues.
             </p>
           </div>
@@ -56,18 +105,16 @@ export default function LoginPage({ onSwitchToSignup }) {
             <div className="flex items-center gap-3">
               <MonitorPlay className="w-5 h-5 text-indigo-200 shrink-0" />
               <span>
-                Vertical 1080×1920 Full HD Digital Standees in Vetted Venues
+                43″ Vertical 1080×1920 Digital Standees in Vetted Venues
               </span>
             </div>
-
-            <div className="flex items-center gap-3">
-              <BarChart3 className="w-5 h-5 text-indigo-200 shrink-0" />
-              <span>Verified Real-Time Proof-of-Play Telemetry</span>
-            </div>
-
             <div className="flex items-center gap-3">
               <ShieldCheck className="w-5 h-5 text-indigo-200 shrink-0" />
               <span>Strict Host-Side Category Protection & Brand Safety</span>
+            </div>
+            <div className="flex items-center gap-3">
+              <BarChart3 className="w-5 h-5 text-indigo-200 shrink-0" />
+              <span>Verified Real-Time Proof-of-Play Telemetry</span>
             </div>
           </div>
         </div>
@@ -98,9 +145,19 @@ export default function LoginPage({ onSwitchToSignup }) {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  Password
-                </label>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="block text-xs font-semibold text-slate-700">
+                    Password
+                  </label>
+                  <button
+                    type="button"
+                    onClick={handleForgotPassword}
+                    disabled={busy}
+                    className="text-xs font-semibold text-[#4F46E5] hover:underline cursor-pointer disabled:opacity-50"
+                  >
+                    Forgot password?
+                  </button>
+                </div>
                 <input
                   type="password"
                   required
@@ -117,12 +174,18 @@ export default function LoginPage({ onSwitchToSignup }) {
                 </div>
               )}
 
+              {info && (
+                <div className="text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl p-3">
+                  {info}
+                </div>
+              )}
+
               <button
                 type="submit"
                 disabled={busy}
                 className="w-full inline-flex items-center justify-center gap-2 bg-[#4F46E5] hover:bg-indigo-700 text-white font-semibold py-3 rounded-xl text-sm shadow-sm transition cursor-pointer disabled:opacity-50"
               >
-                {busy ? "Signing in..." : "Sign In to Portal"}
+                {busy ? "Please wait..." : "Sign In to Portal"}
                 <ArrowRight className="w-4 h-4" />
               </button>
             </form>
