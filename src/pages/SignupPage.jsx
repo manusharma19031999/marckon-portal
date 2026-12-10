@@ -55,7 +55,7 @@ export default function SignupPage({ onSwitchToLogin }) {
               Put your brand inside high-footfall venues.
             </h1>
             <p className="text-slate-300 text-sm leading-relaxed max-w-md">
-              Create your free MARCKON advertiser workspace to upload 9:16
+              Create your free MARCKON advertiser workspace to upload Full HD
               creatives, preview them in 3D/AR, and launch targeted campaigns
               without billboard overhead.
             </p>
@@ -93,11 +93,8 @@ export default function SignupPage({ onSwitchToLogin }) {
               Create Advertiser Account
             </h2>
             <p className="text-sm text-slate-500 mt-1">
-              Set up your brand workspace on{" "}
-              <span className="font-medium text-slate-700">
-                app.marckon.com
-              </span>
-              .
+              Set up your brand workspace with{" "}
+              <span className="font-medium text-slate-700">Marckon</span>.
             </p>
 
             <form onSubmit={handleSignup} className="mt-6 space-y-4">

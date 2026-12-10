@@ -16,7 +16,9 @@ export default function App() {
   const [newPassword, setNewPassword] = useState("");
   const [recoveryMsg, setRecoveryMsg] = useState("");
   const [adminTab, setAdminTab] = useState("screens");
+  const [advertiserTab, setAdvertiserTab] = useState("creatives");
   const [counts, setCounts] = useState({ pendingCount: 0, screenCount: 0 });
+  const [advertiserScreenCount, setAdvertiserScreenCount] = useState(0);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
@@ -119,8 +121,11 @@ export default function App() {
         isAdmin={admin}
         adminTab={adminTab}
         onSelectAdminTab={setAdminTab}
+        advertiserTab={advertiserTab}
+        onSelectAdvertiserTab={setAdvertiserTab}
         pendingCount={counts.pendingCount}
         screenCount={counts.screenCount}
+        advertiserScreenCount={advertiserScreenCount}
       />
       <main className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
         {admin ? (
@@ -130,7 +135,11 @@ export default function App() {
             onCountsChange={setCounts}
           />
         ) : (
-          <AdvertiserPage user={session.user} />
+          <AdvertiserPage
+            user={session.user}
+            activeTab={advertiserTab}
+            onAssignedScreensCount={setAdvertiserScreenCount}
+          />
         )}
       </main>
     </div>

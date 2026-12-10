@@ -96,7 +96,7 @@ export default function LoginPage({ onSwitchToSignup }) {
               Welcome back to your campaign console.
             </h1>
             <p className="text-indigo-100 text-sm leading-relaxed max-w-md">
-              Monitor live Proof-of-Play telemetry, manage your 9:16 standee
+              Monitor live Proof-of-Play telemetry, manage your Full HD standee
               creatives, and track real-world impressions across Jaipur venues.
             </p>
           </div>
@@ -104,17 +104,17 @@ export default function LoginPage({ onSwitchToSignup }) {
           <div className="mt-12 space-y-4 border-t border-white/20 pt-8 text-sm">
             <div className="flex items-center gap-3">
               <MonitorPlay className="w-5 h-5 text-indigo-200 shrink-0" />
-              <span>
-                43″ Vertical 1080×1920 Digital Standees in Vetted Venues
-              </span>
+              <span>Vertical Full HD Digital Standees in Vetted Venues</span>
             </div>
-            <div className="flex items-center gap-3">
-              <ShieldCheck className="w-5 h-5 text-indigo-200 shrink-0" />
-              <span>Strict Host-Side Category Protection & Brand Safety</span>
-            </div>
+
             <div className="flex items-center gap-3">
               <BarChart3 className="w-5 h-5 text-indigo-200 shrink-0" />
               <span>Verified Real-Time Proof-of-Play Telemetry</span>
+            </div>
+
+            <div className="flex items-center gap-3">
+              <ShieldCheck className="w-5 h-5 text-indigo-200 shrink-0" />
+              <span>Strict Host-Side Category Protection & Brand Safety</span>
             </div>
           </div>
         </div>
