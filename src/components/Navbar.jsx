@@ -43,9 +43,9 @@ export default function Navbar({
           </span>
         </div>
 
-        {/* Center Navigation Tabs (Admin: Always shown | Advertiser: Desktop md+ only) */}
+        {/* Center Navigation Tabs (Desktop md+ only for both Admin & Advertiser) */}
         {isAdmin ? (
-          <nav className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl overflow-x-auto max-w-full">
+          <nav className="hidden md:flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl">
             <button
               onClick={() => onSelectAdminTab("screens")}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer whitespace-nowrap ${
@@ -158,8 +158,68 @@ export default function Navbar({
         </div>
       </div>
 
-      {/* Row 2 (Mobile Only < md for Advertiser): My Creatives & My Screens */}
-      {!isAdmin && (
+      {/* Row 2 (Mobile Only < md): Admin 2x2 Tab Grid OR Advertiser 2-Column Tab Bar */}
+      {isAdmin ? (
+        <div className="md:hidden border-t border-slate-100 bg-slate-50/90 px-4 py-2">
+          <nav className="grid grid-cols-2 gap-1.5 bg-slate-200/70 p-1 rounded-xl">
+            <button
+              onClick={() => onSelectAdminTab("screens")}
+              className={`inline-flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                adminTab === "screens"
+                  ? "bg-white text-[#4F46E5] shadow-2xs"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              <Monitor className="w-3.5 h-3.5 shrink-0" />
+              <span>Our Screens</span>
+              <span className="text-[10px] bg-indigo-100 text-[#4F46E5] px-1.5 py-0.2 rounded-full">
+                {screenCount}
+              </span>
+            </button>
+
+            <button
+              onClick={() => onSelectAdminTab("pending")}
+              className={`inline-flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                adminTab === "pending"
+                  ? "bg-white text-[#4F46E5] shadow-2xs"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              <Clock className="w-3.5 h-3.5 shrink-0" />
+              <span>Approvals</span>
+              {pendingCount > 0 && (
+                <span className="text-[10px] bg-amber-500 text-white px-1.5 py-0.2 rounded-full font-bold">
+                  {pendingCount}
+                </span>
+              )}
+            </button>
+
+            <button
+              onClick={() => onSelectAdminTab("approved")}
+              className={`inline-flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                adminTab === "approved"
+                  ? "bg-white text-[#4F46E5] shadow-2xs"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+              <span>Approved Library</span>
+            </button>
+
+            <button
+              onClick={() => onSelectAdminTab("advertisers")}
+              className={`inline-flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                adminTab === "advertisers"
+                  ? "bg-white text-[#4F46E5] shadow-2xs"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              <Users className="w-3.5 h-3.5 shrink-0" />
+              <span>Advertisers</span>
+            </button>
+          </nav>
+        </div>
+      ) : (
         <div className="md:hidden border-t border-slate-100 bg-slate-50/90 px-4 py-2">
           <nav className="grid grid-cols-2 gap-1.5 bg-slate-200/70 p-1 rounded-xl">
             <button
