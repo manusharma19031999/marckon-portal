@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from "react";
-import { isScreenLive, SLOT_DURATION_SEC } from "../lib/constants";
-import { X, Wifi, WifiOff, MapPin, MonitorPlay, Radio } from "lucide-react";
+import { getStandeeStatus, SLOT_DURATION_SEC } from "../lib/constants";
+import StandeeStatusBadges from "./StandeeStatusBadges";
+import { X, WifiOff, PowerOff, MapPin, MonitorPlay, Radio } from "lucide-react";
 
 export default function LiveStandeeMirrorModal({
   screen,
@@ -11,29 +12,27 @@ export default function LiveStandeeMirrorModal({
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [manualIndex, setManualIndex] = useState(null);
 
-  // Tick every 1 second so live status & timer stay exact
   useEffect(() => {
     const timer = setInterval(() => setNowMs(Date.now()), 1000);
     return () => clearInterval(timer);
   }, []);
 
-  // Build ordered list of active filled slots on this standee
   const activePlaylist = useMemo(() => {
     return (slots || [])
       .filter((s) => s.creatives && s.creatives.approval_status === "approved")
       .sort((a, b) => a.slot_number - b.slot_number);
   }, [slots]);
 
-  const live = isScreenLive(screen, nowMs);
+  const status = getStandeeStatus(screen, nowMs);
+  const slotDurSec = screen?.active_slot_duration_sec || SLOT_DURATION_SEC;
 
-  // Clear any manual slot click every 15s so the mirror stays locked to the live loop
   useEffect(() => {
     if (!activePlaylist.length) return;
     const interval = setInterval(() => {
       setManualIndex(null);
-    }, SLOT_DURATION_SEC * 1000);
+    }, slotDurSec * 1000);
     return () => clearInterval(interval);
-  }, [activePlaylist.length]);
+  }, [activePlaylist.length, slotDurSec]);
 
   const baseIndex = useMemo(() => {
     if (!activePlaylist.length || !screen?.active_slot_number) return 0;
@@ -44,12 +43,12 @@ export default function LiveStandeeMirrorModal({
   }, [activePlaylist, screen?.active_slot_number]);
 
   const elapsedSlots =
-    screen?.slot_started_at && live
+    screen?.slot_started_at && status.isWifiLive
       ? Math.max(
           0,
           Math.floor(
             (nowMs - new Date(screen.slot_started_at).getTime()) /
-              (SLOT_DURATION_SEC * 1000),
+              (slotDurSec * 1000),
           ),
         )
       : 0;
@@ -69,13 +68,26 @@ export default function LiveStandeeMirrorModal({
         {/* Left: Realistic 9:16 Portrait Standee Live Mirror */}
         <div className="md:w-1/2 bg-slate-900 p-6 flex flex-col items-center justify-center">
           <div className="w-[240px] sm:w-[260px] aspect-[9/16] bg-black rounded-[24px] border-[6px] border-slate-800 shadow-2xl overflow-hidden relative flex items-center justify-center">
-            {!live ? (
-              <div className="text-center px-5 space-y-2">
-                <WifiOff className="w-8 h-8 text-slate-500 mx-auto" />
-                <p className="text-xs font-bold text-slate-300">
-                  Standee Currently Offline
+            {status.state === "wifi_disconnected" ? (
+              <div className="text-center px-5 space-y-2.5">
+                <WifiOff className="w-8 h-8 text-amber-400 mx-auto" />
+                <p className="text-xs font-bold text-amber-300">
+                  Power ON • Playing Ads Locally
                 </p>
-                <p className="text-[11px] text-slate-500">
+                <p className="text-[11px] text-slate-300 leading-relaxed">
+                  Your campaign is actively running on this standee from local
+                  cache. Live video mirror is paused while venue Wi-Fi is
+                  disconnected; all plays are logged locally and will sync
+                  automatically.
+                </p>
+              </div>
+            ) : !status.isWifiLive ? (
+              <div className="text-center px-5 space-y-2">
+                <PowerOff className="w-8 h-8 text-rose-400 mx-auto" />
+                <p className="text-xs font-bold text-slate-200">
+                  Standee Powered Off
+                </p>
+                <p className="text-[11px] text-slate-400">
                   Live mirror will resume automatically as soon as the venue
                   standee powers back on.
                 </p>
@@ -101,7 +113,6 @@ export default function LiveStandeeMirrorModal({
                   />
                 )}
 
-                {/* Top Overlay Pill inside Standee Frame */}
                 <div className="absolute top-3 left-3 right-3 flex items-center justify-between">
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500 text-white shadow">
                     <Radio className="w-2.5 h-2.5 animate-pulse" />
@@ -123,7 +134,7 @@ export default function LiveStandeeMirrorModal({
           </div>
 
           <div className="mt-3 text-[11px] text-slate-400 font-medium">
-            Live Portrait Display • {SLOT_DURATION_SEC}s Continuous Loop
+            43″ Portrait Display • Up to {SLOT_DURATION_SEC}s / Slot
           </div>
         </div>
 
@@ -132,21 +143,13 @@ export default function LiveStandeeMirrorModal({
           <div>
             <div className="flex items-start justify-between gap-3">
               <div>
-                <div className="flex items-center gap-2 flex-wrap">
-                  <h3 className="text-lg font-extrabold text-slate-900">
-                    {screen.venue_name}
-                  </h3>
-                  {live ? (
-                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-full">
-                      <Wifi className="w-3 h-3" /> Live Now
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold bg-slate-100 text-slate-600 border border-slate-200 px-2 py-0.5 rounded-full">
-                      <WifiOff className="w-3 h-3" /> Offline
-                    </span>
-                  )}
+                <h3 className="text-lg font-extrabold text-slate-900">
+                  {screen.venue_name}
+                </h3>
+                <div className="mt-1.5">
+                  <StandeeStatusBadges screen={screen} nowMs={nowMs} />
                 </div>
-                <p className="text-xs text-slate-500 mt-1 flex items-center gap-1">
+                <p className="text-xs text-slate-500 mt-2 flex items-center gap-1">
                   <MapPin className="w-3.5 h-3.5 text-slate-400" />
                   {screen.city_area} • ID:{" "}
                   <span className="font-mono font-semibold">
@@ -169,9 +172,6 @@ export default function LiveStandeeMirrorModal({
                   Active Loop Sequence ({activePlaylist.length} Filled Slot
                   {activePlaylist.length === 1 ? "" : "s"})
                 </span>
-                <span className="text-[11px] text-slate-400">
-                  {activePlaylist.length * SLOT_DURATION_SEC}s full cycle
-                </span>
               </div>
 
               <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
@@ -179,7 +179,8 @@ export default function LiveStandeeMirrorModal({
                   const cr = slot.creatives;
                   const mine = cr.advertiser_id === currentUserId;
                   const playingNow =
-                    live && currentSlot?.slot_number === slot.slot_number;
+                    status.isWifiLive &&
+                    currentSlot?.slot_number === slot.slot_number;
 
                   return (
                     <div
@@ -209,7 +210,7 @@ export default function LiveStandeeMirrorModal({
                         <p className="text-slate-600 truncate mt-0.5">
                           {mine
                             ? cr.title
-                            : `${cr.brand_category.toUpperCase()} Spot (${SLOT_DURATION_SEC}s)`}
+                            : `${cr.brand_category.toUpperCase()} Spot`}
                         </p>
                       </div>
 
@@ -227,7 +228,7 @@ export default function LiveStandeeMirrorModal({
 
           <div className="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between">
             <span className="text-[11px] text-slate-400">
-              Empty slots are automatically skipped on hardware.
+              Empty slots & completed &lt;15s videos advance automatically.
             </span>
             <button
               onClick={onClose}

@@ -5,7 +5,10 @@ export function generateCreativeReportPdf({ creative, logs, brandEmail }) {
 
   const totalPlays = sortedLogs.length;
   const durationSec = creative.duration_sec || 15;
-  const totalSeconds = totalPlays * durationSec;
+  const totalSeconds = sortedLogs.reduce(
+    (acc, l) => acc + (l.duration_sec || durationSec),
+    0,
+  );
   const totalMinutes = (totalSeconds / 60).toFixed(1);
 
   const firstLog = sortedLogs[0];
@@ -25,7 +28,6 @@ export function generateCreativeReportPdf({ creative, logs, brandEmail }) {
       })
     : "—";
 
-  // Calculate active campaign span in days (minimum 1 day once started)
   let spanDays = 1;
   if (firstLog && lastLog) {
     const diffMs =
@@ -39,7 +41,6 @@ export function generateCreativeReportPdf({ creative, logs, brandEmail }) {
   const avgRuntimePerDayMin =
     totalPlays > 0 ? (totalSeconds / 60 / spanDays).toFixed(1) : "0.0";
 
-  // Group plays by Venue / Standee
   const venueMap = new Map();
   for (const log of sortedLogs) {
     const venueName = log.screens?.venue_name || "Assigned Standee";
@@ -52,11 +53,13 @@ export function generateCreativeReportPdf({ creative, logs, brandEmail }) {
         screenCode,
         cityArea,
         plays: 0,
+        seconds: 0,
         lastSeen: log.played_at,
       });
     }
     const entry = venueMap.get(key);
     entry.plays += 1;
+    entry.seconds += log.duration_sec || durationSec;
     entry.lastSeen = log.played_at;
   }
 
@@ -69,7 +72,7 @@ export function generateCreativeReportPdf({ creative, logs, brandEmail }) {
             <td><strong>${escapeHtml(v.venueName)}</strong><br/><span class="muted">${escapeHtml(v.cityArea)}</span></td>
             <td><code>${escapeHtml(v.screenCode)}</code></td>
             <td><strong>${v.plays.toLocaleString()}</strong></td>
-            <td>${((v.plays * durationSec) / 60).toFixed(1)} mins</td>
+            <td>${(v.seconds / 60).toFixed(1)} mins</td>
             <td>${new Date(v.lastSeen).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}</td>
           </tr>
         `,

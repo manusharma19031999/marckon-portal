@@ -6,12 +6,11 @@ import {
   isScreenLive,
   extractStoragePath,
 } from "../lib/constants";
+import StandeeStatusBadges from "../components/StandeeStatusBadges";
 import {
   Monitor,
   Plus,
   ShieldAlert,
-  Wifi,
-  WifiOff,
   Check,
   X,
   ArrowLeft,
@@ -31,17 +30,14 @@ export default function AdminPage({ activeTab, onCountsChange }) {
   const [selectedScreenId, setSelectedScreenId] = useState(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
-  // Add New Screen Form State
   const [showAddScreen, setShowAddScreen] = useState(false);
   const [screenCode, setScreenCode] = useState("");
   const [venueName, setVenueName] = useState("");
   const [cityArea, setCityArea] = useState("");
   const [venueCategory, setVenueCategory] = useState("gym");
 
-  // Dynamic Search State for Advertisers Tab
   const [advertiserSearch, setAdvertiserSearch] = useState("");
 
-  // Tick every 3 seconds so Live/Offline status flips within 12s of power loss
   useEffect(() => {
     const timer = setInterval(() => setNowMs(Date.now()), 3000);
     return () => clearInterval(timer);
@@ -118,6 +114,11 @@ export default function AdminPage({ activeTab, onCountsChange }) {
         { event: "*", schema: "public", table: "creatives" },
         () => loadAll(),
       )
+      .on(
+        "postgres_changes",
+        { event: "INSERT", schema: "public", table: "proof_of_play_logs" },
+        () => loadAll(),
+      )
       .subscribe();
 
     const timer = setInterval(loadAll, 15000);
@@ -127,7 +128,6 @@ export default function AdminPage({ activeTab, onCountsChange }) {
     };
   }, [loadAll]);
 
-  // Permanently delete creative from slots, storage, and DB
   const permanentlyDeleteCreative = async (creative) => {
     await supabase.from("screen_slots").delete().eq("creative_id", creative.id);
     const storagePath = extractStoragePath(creative.media_url);
@@ -149,7 +149,6 @@ export default function AdminPage({ activeTab, onCountsChange }) {
         .update({ approval_status: "rejected", status_request: "none" })
         .eq("id", creative.id);
     } else if (action === "approve_deactivate") {
-      // Pull from all active slots & mark inactive
       await supabase
         .from("screen_slots")
         .delete()
@@ -265,7 +264,6 @@ export default function AdminPage({ activeTab, onCountsChange }) {
             </p>
           </div>
 
-          {/* Dynamic Real-Time Search Bar */}
           <div className="relative w-full md:w-80">
             <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
@@ -402,8 +400,8 @@ export default function AdminPage({ activeTab, onCountsChange }) {
             Moderation & Client Requests ({actionQueue.length})
           </h1>
           <p className="text-sm text-slate-500 mt-1">
-            Review new Creative uploads as well as advertiser requests to make
-            creatives Inactive or Delete them.
+            Review new 9:16 uploads as well as advertiser requests to make
+            creatives inactive or delete them.
           </p>
         </div>
 
@@ -613,11 +611,13 @@ export default function AdminPage({ activeTab, onCountsChange }) {
     const hostCategory = (selectedScreen.venue_category || "")
       .trim()
       .toLowerCase();
+
     const eligibleCreatives = creatives.filter((c) => {
       if (c.approval_status !== "approved") return false;
       const adCategory = (c.brand_category || "").trim().toLowerCase();
       return !hostCategory || adCategory !== hostCategory;
     });
+
     const blockedCount = creatives.filter((c) => {
       if (c.approval_status !== "approved") return false;
       const adCategory = (c.brand_category || "").trim().toLowerCase();
@@ -636,7 +636,7 @@ export default function AdminPage({ activeTab, onCountsChange }) {
           Back to All Standees
         </button>
 
-        {/* Screen Header & Live Status Banner */}
+        {/* Screen Header & Two-Signal Power/Wi-Fi Status Banner */}
         <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-2xs flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <div className="flex items-start gap-4">
             <div className="w-12 h-12 rounded-xl bg-indigo-50 text-[#4F46E5] flex items-center justify-center shrink-0">
@@ -650,15 +650,7 @@ export default function AdminPage({ activeTab, onCountsChange }) {
                 <span className="text-xs font-mono font-bold bg-slate-100 text-slate-700 px-2.5 py-0.5 rounded-md">
                   {selectedScreen.screen_code}
                 </span>
-                {live ? (
-                  <span className="inline-flex items-center gap-1 text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-0.5 rounded-full">
-                    <Wifi className="w-3.5 h-3.5" /> Live
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1 text-xs font-semibold bg-slate-100 text-slate-600 border border-slate-200 px-2.5 py-0.5 rounded-full">
-                    <WifiOff className="w-3.5 h-3.5" /> Offline
-                  </span>
-                )}
+                <StandeeStatusBadges screen={selectedScreen} nowMs={nowMs} />
               </div>
               <p className="text-xs text-slate-500 mt-1">
                 {selectedScreen.city_area} • APK Pairing Code:{" "}
@@ -797,7 +789,7 @@ export default function AdminPage({ activeTab, onCountsChange }) {
             Our Standee Network ({screens.length})
           </h1>
           <p className="text-sm text-slate-500 mt-0.5">
-            Click any standee to inspect its 8-slot loop, monitor live
+            Click any standee to inspect its 8-slot loop, monitor power/Wi-Fi
             telemetry, and assign approved ads.
           </p>
         </div>
@@ -885,7 +877,6 @@ export default function AdminPage({ activeTab, onCountsChange }) {
           const filledCount = slots.filter(
             (sl) => sl.screen_id === screen.id,
           ).length;
-          const live = isScreenLive(screen, nowMs);
 
           return (
             <div
@@ -894,20 +885,11 @@ export default function AdminPage({ activeTab, onCountsChange }) {
               className="bg-white border border-slate-200 hover:border-[#4F46E5] rounded-2xl p-5 shadow-2xs hover:shadow-md transition cursor-pointer flex flex-col justify-between group"
             >
               <div>
-                <div className="flex items-start justify-between gap-3">
+                <div className="flex items-start justify-between gap-2">
                   <div className="w-10 h-10 rounded-xl bg-indigo-50 text-[#4F46E5] flex items-center justify-center shrink-0">
                     <Monitor className="w-5 h-5" />
                   </div>
-
-                  {live ? (
-                    <span className="inline-flex items-center gap-1 text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-1 rounded-full">
-                      <Wifi className="w-3.5 h-3.5" /> Live
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1 text-xs font-semibold bg-slate-100 text-slate-600 border border-slate-200 px-2.5 py-1 rounded-full">
-                      <WifiOff className="w-3.5 h-3.5" /> Offline
-                    </span>
-                  )}
+                  <StandeeStatusBadges screen={screen} nowMs={nowMs} />
                 </div>
 
                 <h3 className="font-bold text-slate-900 text-base mt-4 group-hover:text-[#4F46E5] transition">

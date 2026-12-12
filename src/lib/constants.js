@@ -26,14 +26,59 @@ export const BRAND_CATEGORIES = [
 
 export const TOTAL_SLOTS = 8;
 export const SLOT_DURATION_SEC = 15;
-
-// Standee is Live ONLY if is_online is true AND a heartbeat arrived within the last 12 seconds
 export const LIVE_THRESHOLD_MS = 12_000;
+export const LOCAL_PLAY_GRACE_MS = 30 * 60 * 1000; // 30 mins max assumption for sudden hard power-off without Wi-Fi
+
+export function getStandeeStatus(screen, nowMs = Date.now()) {
+  if (!screen) {
+    return {
+      state: "powered_off",
+      isWifiLive: false,
+      isPowerOn: false,
+      powerLabel: "Power: OFF",
+      wifiLabel: "Wi-Fi: Offline",
+    };
+  }
+
+  const lastMs = screen.last_heartbeat
+    ? new Date(screen.last_heartbeat).getTime()
+    : 0;
+  const ageMs = lastMs > 0 ? nowMs - lastMs : Number.POSITIVE_INFINITY;
+  const hasRecentHeartbeat =
+    Number.isFinite(ageMs) && ageMs <= LIVE_THRESHOLD_MS;
+
+  if (screen.is_online && hasRecentHeartbeat) {
+    return {
+      state: "live",
+      isWifiLive: true,
+      isPowerOn: true,
+      powerLabel: "Power: ON",
+      wifiLabel: "Wi-Fi: Live",
+    };
+  }
+
+  // Power is ON and app was not closed/unplugged, within 30-min offline playback window
+  if (screen.power_state === "on" && ageMs <= LOCAL_PLAY_GRACE_MS) {
+    return {
+      state: "wifi_disconnected",
+      isWifiLive: false,
+      isPowerOn: true,
+      powerLabel: "Power: ON (Playing Locally)",
+      wifiLabel: "Wi-Fi: Disconnected",
+    };
+  }
+
+  return {
+    state: "powered_off",
+    isWifiLive: false,
+    isPowerOn: false,
+    powerLabel: "Power: OFF",
+    wifiLabel: "Wi-Fi: Offline",
+  };
+}
 
 export function isScreenLive(screen, nowMs = Date.now()) {
-  if (!screen || !screen.is_online || !screen.last_heartbeat) return false;
-  const lastMs = new Date(screen.last_heartbeat).getTime();
-  return Number.isFinite(lastMs) && nowMs - lastMs <= LIVE_THRESHOLD_MS;
+  return getStandeeStatus(screen, nowMs).isWifiLive;
 }
 
 export function extractStoragePath(publicUrl) {

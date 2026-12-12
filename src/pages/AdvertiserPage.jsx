@@ -1,12 +1,9 @@
 import { useState, useEffect, useCallback } from "react";
 import { supabase } from "../lib/supabase";
-import {
-  BRAND_CATEGORIES,
-  SLOT_DURATION_SEC,
-  isScreenLive,
-} from "../lib/constants";
+import { BRAND_CATEGORIES, SLOT_DURATION_SEC } from "../lib/constants";
 import { generateCreativeReportPdf } from "../utils/generateReportPdf";
 import LiveStandeeMirrorModal from "../components/LiveStandeeMirrorModal";
+import StandeeStatusBadges from "../components/StandeeStatusBadges";
 import {
   Upload,
   CheckCircle2,
@@ -16,8 +13,6 @@ import {
   Trash2,
   FileText,
   Monitor,
-  Wifi,
-  WifiOff,
   MapPin,
   Play,
   BarChart3,
@@ -43,14 +38,12 @@ export default function AdvertiserPage({
   const [selectedMirrorScreen, setSelectedMirrorScreen] = useState(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
-  // Tick every 3 seconds so Live/Offline badges update instantly
   useEffect(() => {
     const timer = setInterval(() => setNowMs(Date.now()), 3000);
     return () => clearInterval(timer);
   }, []);
 
   const loadAdvertiserData = useCallback(async () => {
-    // 1. Load advertiser's own creatives
     const { data: myCreatives } = await supabase
       .from("creatives")
       .select("*")
@@ -60,7 +53,6 @@ export default function AdvertiserPage({
     const creativeList = myCreatives || [];
     setCreatives(creativeList);
 
-    // 2. Load Proof-of-Play logs directly (without relying on PostgREST FK join)
     const creativeIds = creativeList.map((c) => c.id);
     if (creativeIds.length > 0) {
       const [{ data: popLogs }, { data: mySlotLinks }, { data: allScreens }] =
@@ -89,7 +81,6 @@ export default function AdvertiserPage({
       }));
       setLogs(enrichedLogs);
 
-      // 3. Find all standees where at least one slot has this advertiser's creative
       const uniqueScreenIds = [
         ...new Set((mySlotLinks || []).map((r) => r.screen_id)),
       ];
@@ -104,7 +95,7 @@ export default function AdvertiserPage({
         const { data: allSlotsForScreens } = await supabase
           .from("screen_slots")
           .select(
-            "screen_id, slot_number, creative_id, creatives(id, title, brand_name, brand_category, media_url, media_type, approval_status, advertiser_id)",
+            "screen_id, slot_number, creative_id, creatives(id, title, brand_name, brand_category, media_url, media_type, approval_status, advertiser_id, duration_sec)",
           )
           .in("screen_id", uniqueScreenIds)
           .order("slot_number");
@@ -171,6 +162,27 @@ export default function AdvertiserPage({
     };
   }, [loadAdvertiserData]);
 
+  const detectMediaDurationSec = (mediaFile, isVideo) =>
+    new Promise((resolve) => {
+      if (!isVideo) {
+        resolve(SLOT_DURATION_SEC);
+        return;
+      }
+      const videoEl = document.createElement("video");
+      videoEl.preload = "metadata";
+      const objectUrl = URL.createObjectURL(mediaFile);
+      videoEl.onloadedmetadata = () => {
+        URL.revokeObjectURL(objectUrl);
+        const sec = Math.round(videoEl.duration || SLOT_DURATION_SEC);
+        resolve(Math.min(SLOT_DURATION_SEC, Math.max(1, sec)));
+      };
+      videoEl.onerror = () => {
+        URL.revokeObjectURL(objectUrl);
+        resolve(SLOT_DURATION_SEC);
+      };
+      videoEl.src = objectUrl;
+    });
+
   const handleUpload = async (e) => {
     e.preventDefault();
     if (!file) {
@@ -192,6 +204,7 @@ export default function AdvertiserPage({
     setFeedback({ type: "", text: "" });
 
     const isVideo = file.type.startsWith("video/");
+    const actualDurationSec = await detectMediaDurationSec(file, isVideo);
     const ext = file.name.split(".").pop() || (isVideo ? "mp4" : "jpg");
     const filePath = `${user.id}/${Date.now()}.${ext}`;
 
@@ -218,7 +231,7 @@ export default function AdvertiserPage({
       title: title.trim(),
       media_url: publicData.publicUrl,
       media_type: isVideo ? "video" : "image",
-      duration_sec: SLOT_DURATION_SEC,
+      duration_sec: actualDurationSec,
       approval_status: "pending",
       status_request: "none",
     });
@@ -280,7 +293,9 @@ export default function AdvertiserPage({
   };
 
   const totalPlays = logs.length;
-  const totalMinutes = ((totalPlays * SLOT_DURATION_SEC) / 60).toFixed(1);
+  const totalMinutes = (
+    logs.reduce((acc, l) => acc + (l.duration_sec || SLOT_DURATION_SEC), 0) / 60
+  ).toFixed(1);
 
   const renderStatusBadge = (creative) => {
     if (creative.status_request === "delete_requested") {
@@ -343,8 +358,8 @@ export default function AdvertiserPage({
               My Assigned Standee Screens ({myScreens.length})
             </h1>
             <p className="text-sm text-slate-500 mt-1">
-              Click any venue card below to open a real-time mirror of the live
-              15-second loop playing on that standee.
+              Click any venue card below to inspect live power/Wi-Fi telemetry
+              and watch the standee loop.
             </p>
           </div>
         </div>
@@ -356,15 +371,13 @@ export default function AdvertiserPage({
               No screens assigned yet
             </h3>
             <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto">
-              Once you upload a creative and MARCKON Admin assigns it to your
-              booked venue standees, each screen will appear here with a
-              real-time live feed.
+              Once you upload a 9:16 creative and MARCKON Admin assigns it to
+              your booked venue standees, each screen will appear here.
             </p>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
             {myScreens.map((screen) => {
-              const live = isScreenLive(screen, nowMs);
               const slots = screenSlotsMap[screen.id] || [];
               const filledSlots = slots.filter(
                 (s) => s.creatives?.approval_status === "approved",
@@ -380,19 +393,11 @@ export default function AdvertiserPage({
                   className="bg-white border border-slate-200 hover:border-[#4F46E5] rounded-2xl p-5 shadow-2xs hover:shadow-md transition cursor-pointer flex flex-col justify-between group"
                 >
                   <div>
-                    <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-start justify-between gap-2">
                       <div className="w-10 h-10 rounded-xl bg-indigo-50 text-[#4F46E5] flex items-center justify-center shrink-0">
                         <Monitor className="w-5 h-5" />
                       </div>
-                      {live ? (
-                        <span className="inline-flex items-center gap-1 text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-1 rounded-full">
-                          <Wifi className="w-3.5 h-3.5" /> Live
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 text-xs font-semibold bg-slate-100 text-slate-600 border border-slate-200 px-2.5 py-1 rounded-full">
-                          <WifiOff className="w-3.5 h-3.5" /> Offline
-                        </span>
-                      )}
+                      <StandeeStatusBadges screen={screen} nowMs={nowMs} />
                     </div>
 
                     <h3 className="font-bold text-slate-900 text-base mt-4 group-hover:text-[#4F46E5] transition">
@@ -447,7 +452,6 @@ export default function AdvertiserPage({
   /* ==================== TAB 1: MY CREATIVES & UPLOAD ==================== */
   return (
     <div className="space-y-8">
-      {/* Brand Header & Live Proof-of-Play Strip */}
       <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-2xs flex flex-col md:flex-row md:items-center md:justify-between gap-6">
         <div>
           <span className="text-xs font-bold uppercase tracking-wider text-[#4F46E5]">
@@ -457,8 +461,8 @@ export default function AdvertiserPage({
             {brandName}
           </h1>
           <p className="text-sm text-slate-500 mt-1">
-            Upload Full HD creatives, manage active status, and download
-            verified Proof-of-Play PDF reports.
+            Upload 9:16 creatives, manage active status, and download verified
+            Proof-of-Play PDF reports.
           </p>
         </div>
 
@@ -490,16 +494,14 @@ export default function AdvertiserPage({
         </div>
       </div>
 
-      {/* Main Split: Upload Form + Creative Library */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left: Upload 9:16 Creative */}
         <form
           onSubmit={handleUpload}
           className="lg:col-span-5 bg-white border border-slate-200 rounded-2xl p-6 shadow-2xs space-y-4"
         >
           <div className="flex items-center gap-2 text-slate-900 font-bold text-base">
             <Upload className="w-4 h-4 text-[#4F46E5]" />
-            Upload 9:16(Full HD) Creative
+            Upload 9:16 (Full HD) Creative
           </div>
 
           <div>
@@ -535,8 +537,8 @@ export default function AdvertiserPage({
 
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">
-              Creative File (1080×1920 Portrait Image or MP4 Video •{" "}
-              {SLOT_DURATION_SEC}s Slot)
+              Creative File (1080×1920 Portrait Image or MP4 Video • Up to{" "}
+              {SLOT_DURATION_SEC}s)
             </label>
             <input
               type="file"
@@ -567,7 +569,6 @@ export default function AdvertiserPage({
           </button>
         </form>
 
-        {/* Right: My Creatives Library */}
         <div className="lg:col-span-7 bg-white border border-slate-200 rounded-2xl p-6 shadow-2xs">
           <h2 className="font-bold text-slate-900 text-base mb-4">
             My Uploaded Creatives ({creatives.length})
@@ -619,7 +620,10 @@ export default function AdvertiserPage({
                         </div>
 
                         <div className="flex items-center justify-between text-xs text-slate-500">
-                          <span className="capitalize">{c.brand_category}</span>
+                          <span className="capitalize">
+                            {c.brand_category} •{" "}
+                            {c.duration_sec || SLOT_DURATION_SEC}s
+                          </span>
                           <span className="font-semibold text-[#4F46E5] inline-flex items-center gap-1">
                             <BarChart3 className="w-3 h-3" /> {creativePlays}{" "}
                             plays
@@ -628,7 +632,6 @@ export default function AdvertiserPage({
                       </div>
                     </div>
 
-                    {/* Bottom Action Strip: Lifecycle Requests + Get Report */}
                     <div className="px-3.5 pb-3.5 pt-2 border-t border-slate-200/80 space-y-2">
                       {hasPendingRequest ? (
                         <div className="flex items-center justify-between bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 text-[11px] text-amber-800">
