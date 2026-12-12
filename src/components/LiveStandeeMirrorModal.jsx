@@ -17,6 +17,14 @@ export default function LiveStandeeMirrorModal({
     return () => clearInterval(timer);
   }, []);
 
+  useEffect(() => {
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, []);
+
   const activePlaylist = useMemo(() => {
     return (slots || [])
       .filter((s) => s.creatives && s.creatives.approval_status === "approved")
@@ -63,11 +71,17 @@ export default function LiveStandeeMirrorModal({
   const isOwnCreative = currentCreative?.advertiser_id === currentUserId;
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-white border border-slate-200 rounded-2xl max-w-3xl w-full overflow-hidden shadow-2xl flex flex-col md:flex-row">
-        {/* Left: Realistic 9:16 Portrait Standee Live Mirror */}
+    <div
+      onClick={onClose}
+      className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs overflow-y-auto flex items-start md:items-center justify-center p-3 sm:p-4"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="my-auto bg-white border border-slate-200 rounded-2xl max-w-3xl w-full overflow-hidden shadow-2xl flex flex-col md:flex-row"
+      >
+        {/* Left / Top: Large Realistic 9:16 Portrait Standee Live Mirror */}
         <div className="md:w-1/2 bg-slate-900 p-6 flex flex-col items-center justify-center">
-          <div className="w-[240px] sm:w-[260px] aspect-[9/16] bg-black rounded-[24px] border-[6px] border-slate-800 shadow-2xl overflow-hidden relative flex items-center justify-center">
+          <div className="w-[220px] sm:w-[255px] aspect-[9/16] bg-black rounded-[24px] border-[6px] border-slate-800 shadow-2xl overflow-hidden relative flex items-center justify-center">
             {status.state === "wifi_disconnected" ? (
               <div className="text-center px-5 space-y-2.5">
                 <WifiOff className="w-8 h-8 text-amber-400 mx-auto" />
@@ -75,21 +89,20 @@ export default function LiveStandeeMirrorModal({
                   Power ON • Playing Ads Locally
                 </p>
                 <p className="text-[11px] text-slate-300 leading-relaxed">
-                  Your campaign is actively running on this standee from local
-                  cache. Live video mirror is paused while venue Wi-Fi is
-                  disconnected; all plays are logged locally and will sync
-                  automatically.
+                  Your campaign continues running from local storage. Live
+                  preview is paused due to venue Wi-Fi disconnect; Proof-of-Play
+                  logs will sync automatically.
                 </p>
               </div>
             ) : !status.isWifiLive ? (
               <div className="text-center px-5 space-y-2">
                 <PowerOff className="w-8 h-8 text-rose-400 mx-auto" />
                 <p className="text-xs font-bold text-slate-200">
-                  Standee Powered Off
+                  Display Powered Off
                 </p>
                 <p className="text-[11px] text-slate-400">
-                  Live mirror will resume automatically as soon as the venue
-                  standee powers back on.
+                  Live preview will resume automatically once the venue display
+                  is back online.
                 </p>
               </div>
             ) : currentCreative ? (
@@ -134,33 +147,38 @@ export default function LiveStandeeMirrorModal({
           </div>
 
           <div className="mt-3 text-[11px] text-slate-400 font-medium">
-            43″ Portrait Display • Up to {SLOT_DURATION_SEC}s / Slot
+            Full HD Portrait Display • Up to {SLOT_DURATION_SEC}s / Slot
           </div>
         </div>
 
-        {/* Right: Live Loop Breakdown & Venue Info */}
-        <div className="md:w-1/2 p-6 flex flex-col justify-between">
-          <div>
+        {/* Right / Bottom: Live Loop Breakdown & Venue Info */}
+        <div className="md:w-1/2 p-5 sm:p-6 flex flex-col justify-between min-w-0">
+          <div className="min-w-0">
             <div className="flex items-start justify-between gap-3">
-              <div>
+              <div className="min-w-0">
                 <h3 className="text-lg font-extrabold text-slate-900">
                   {screen.venue_name}
                 </h3>
                 <div className="mt-1.5">
                   <StandeeStatusBadges screen={screen} nowMs={nowMs} />
                 </div>
-                <p className="text-xs text-slate-500 mt-2 flex items-center gap-1">
-                  <MapPin className="w-3.5 h-3.5 text-slate-400" />
-                  {screen.city_area} • ID:{" "}
-                  <span className="font-mono font-semibold">
-                    {screen.screen_code}
+                <p className="text-xs text-slate-500 mt-2 flex items-center gap-1 flex-wrap">
+                  <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                  <span>{screen.city_area}</span>
+                  <span>•</span>
+                  <span>
+                    ID:{" "}
+                    <span className="font-mono font-semibold">
+                      {screen.screen_code}
+                    </span>
                   </span>
                 </p>
               </div>
 
               <button
+                type="button"
                 onClick={onClose}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer shrink-0"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -169,7 +187,7 @@ export default function LiveStandeeMirrorModal({
             <div className="mt-5">
               <div className="flex items-center justify-between mb-2">
                 <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                  Active Loop Sequence ({activePlaylist.length} Filled Slot
+                  Active Loop Sequence ({activePlaylist.length} Active Slot
                   {activePlaylist.length === 1 ? "" : "s"})
                 </span>
               </div>
@@ -186,7 +204,7 @@ export default function LiveStandeeMirrorModal({
                     <div
                       key={slot.slot_number}
                       onClick={() => setManualIndex(idx)}
-                      className={`p-2.5 rounded-xl border text-xs flex items-center justify-between cursor-pointer transition ${
+                      className={`p-2.5 rounded-xl border text-xs flex items-center justify-between gap-2 cursor-pointer transition ${
                         playingNow
                           ? "bg-indigo-50 border-[#4F46E5] ring-1 ring-[#4F46E5]/20"
                           : "bg-slate-50 border-slate-200 hover:border-slate-300"
@@ -198,11 +216,11 @@ export default function LiveStandeeMirrorModal({
                             Slot #{slot.slot_number}
                           </span>
                           {mine ? (
-                            <span className="px-1.5 py-0.2 rounded bg-indigo-100 text-[#4F46E5] font-bold text-[10px]">
+                            <span className="px-1.5 py-0.5 rounded bg-indigo-100 text-[#4F46E5] font-bold text-[10px]">
                               Your Ad
                             </span>
                           ) : (
-                            <span className="px-1.5 py-0.2 rounded bg-slate-200 text-slate-600 font-semibold text-[10px]">
+                            <span className="px-1.5 py-0.5 rounded bg-slate-200 text-slate-600 font-semibold text-[10px]">
                               {cr.brand_name}
                             </span>
                           )}
@@ -210,7 +228,7 @@ export default function LiveStandeeMirrorModal({
                         <p className="text-slate-600 truncate mt-0.5">
                           {mine
                             ? cr.title
-                            : `${cr.brand_category.toUpperCase()} Spot`}
+                            : `${cr.brand_category.toUpperCase()} Category`}
                         </p>
                       </div>
 
@@ -226,13 +244,14 @@ export default function LiveStandeeMirrorModal({
             </div>
           </div>
 
-          <div className="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between">
-            <span className="text-[11px] text-slate-400">
-              Empty slots & completed &lt;15s videos advance automatically.
-            </span>
+          <div className="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between gap-3">
+            {/* <span className="text-[11px] text-slate-400">
+              Empty slots & completed less 15s videos advance automatically.
+            </span> */}
             <button
+              type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer"
+              className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer shrink-0"
             >
               Close Mirror
             </button>

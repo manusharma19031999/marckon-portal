@@ -292,9 +292,22 @@ export default function AdvertiserPage({
     });
   };
 
+  const creativeDurationMap = Object.fromEntries(
+    creatives.map((c) => [
+      c.id,
+      Math.min(
+        SLOT_DURATION_SEC,
+        Math.max(1, Number(c.duration_sec) || SLOT_DURATION_SEC),
+      ),
+    ]),
+  );
   const totalPlays = logs.length;
   const totalMinutes = (
-    logs.reduce((acc, l) => acc + (l.duration_sec || SLOT_DURATION_SEC), 0) / 60
+    logs.reduce(
+      (acc, l) =>
+        acc + (creativeDurationMap[l.creative_id] || SLOT_DURATION_SEC),
+      0,
+    ) / 60
   ).toFixed(1);
 
   const renderStatusBadge = (creative) => {
@@ -355,11 +368,11 @@ export default function AdvertiserPage({
               Live Venue Network
             </span>
             <h1 className="text-2xl font-extrabold text-slate-900 mt-1">
-              My Assigned Standee Screens ({myScreens.length})
+              My Assigned Screens ({myScreens.length})
             </h1>
             <p className="text-sm text-slate-500 mt-1">
               Click any venue card below to inspect live power/Wi-Fi telemetry
-              and watch the standee loop.
+              and watch the screen loop.
             </p>
           </div>
         </div>
@@ -371,8 +384,8 @@ export default function AdvertiserPage({
               No screens assigned yet
             </h3>
             <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto">
-              Once you upload a 9:16 creative and MARCKON Admin assigns it to
-              your booked venue standees, each screen will appear here.
+              Once you upload your creative and MARCKON Admin assigns it to your
+              booked venue standees, each screen will appear here.
             </p>
           </div>
         ) : (
@@ -461,7 +474,7 @@ export default function AdvertiserPage({
             {brandName}
           </h1>
           <p className="text-sm text-slate-500 mt-1">
-            Upload 9:16 creatives, manage active status, and download verified
+            Upload creatives, manage active status, and download verified
             Proof-of-Play PDF reports.
           </p>
         </div>
@@ -471,7 +484,7 @@ export default function AdvertiserPage({
             <div className="text-[11px] font-semibold text-slate-500">
               Creatives
             </div>
-            <div className="text-xl font-extrabold text-slate-900 mt-0.5">
+            <div className="text-xl font-extrabold text-slate-900 mt-0.5 ">
               {creatives.length}
             </div>
           </div>
@@ -520,7 +533,7 @@ export default function AdvertiserPage({
 
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">
-              Brand Category (for Host Non-Compete Filter)
+              Brand Category (for perfect campaign placements)
             </label>
             <select
               value={brandCategory}

@@ -19,6 +19,10 @@ import {
   Search,
   Users,
   Mail,
+  UserPlus,
+  RefreshCw,
+  Copy,
+  CheckCircle2,
 } from "lucide-react";
 
 export default function AdminPage({ activeTab, onCountsChange }) {
@@ -36,7 +40,16 @@ export default function AdminPage({ activeTab, onCountsChange }) {
   const [cityArea, setCityArea] = useState("");
   const [venueCategory, setVenueCategory] = useState("gym");
 
+  // Advertiser provisioning & search states
   const [advertiserSearch, setAdvertiserSearch] = useState("");
+  const [showCreateAdvertiser, setShowCreateAdvertiser] = useState(false);
+  const [newBrandName, setNewBrandName] = useState("");
+  const [newAdvEmail, setNewAdvEmail] = useState("");
+  const [newAdvPassword, setNewAdvPassword] = useState("");
+  const [creatingAdv, setCreatingAdv] = useState(false);
+  const [advFormError, setAdvFormError] = useState("");
+  const [createdCredentials, setCreatedCredentials] = useState(null);
+  const [copiedCreds, setCopiedCreds] = useState(false);
 
   useEffect(() => {
     const timer = setInterval(() => setNowMs(Date.now()), 3000);
@@ -127,6 +140,60 @@ export default function AdminPage({ activeTab, onCountsChange }) {
       clearInterval(timer);
     };
   }, [loadAll]);
+
+  const generateTempPassword = () => {
+    const chars =
+      "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789@#!";
+    let pass = "Mrk@";
+    for (let i = 0; i < 8; i++) {
+      pass += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+    setNewAdvPassword(pass);
+  };
+
+  const handleCreateAdvertiser = async (e) => {
+    e.preventDefault();
+    setAdvFormError("");
+    setCreatedCredentials(null);
+    setCopiedCreds(false);
+    setCreatingAdv(true);
+
+    const cleanBrand = newBrandName.trim();
+    const cleanEmail = newAdvEmail.trim().toLowerCase();
+    const cleanPass = newAdvPassword.trim();
+
+    const { error } = await supabase.rpc("admin_create_advertiser", {
+      p_email: cleanEmail,
+      p_password: cleanPass,
+      p_brand_name: cleanBrand,
+    });
+
+    if (error) {
+      setAdvFormError(error.message);
+      setCreatingAdv(false);
+      return;
+    }
+
+    setCreatedCredentials({
+      brandName: cleanBrand,
+      email: cleanEmail,
+      password: cleanPass,
+      portalUrl: window.location.origin,
+    });
+    setNewBrandName("");
+    setNewAdvEmail("");
+    setNewAdvPassword("");
+    setCreatingAdv(false);
+    loadAll();
+  };
+
+  const handleCopyCredentials = async () => {
+    if (!createdCredentials) return;
+    const text = `Welcome to MARCKON DOOH Network!\n\nBrand: ${createdCredentials.brandName}\nPortal Login: ${createdCredentials.portalUrl}\nEmail: ${createdCredentials.email}\nTemporary Password: ${createdCredentials.password}\n\nPlease sign in to upload your 9:16 creatives and track live Proof-of-Play reports.`;
+    await navigator.clipboard.writeText(text);
+    setCopiedCreds(true);
+    setTimeout(() => setCopiedCreds(false), 3000);
+  };
 
   const permanentlyDeleteCreative = async (creative) => {
     await supabase.from("screen_slots").delete().eq("creative_id", creative.id);
@@ -249,7 +316,7 @@ export default function AdminPage({ activeTab, onCountsChange }) {
     });
   }, [advertisers, advertiserSearch, creatives, slots, screens]);
 
-  /* ==================== TAB 4: ADVERTISERS DIRECTORY ==================== */
+  /* ==================== TAB 4: ADVERTISERS DIRECTORY & PROVISIONING ==================== */
   if (activeTab === "advertisers") {
     return (
       <div className="space-y-6">
@@ -259,26 +326,165 @@ export default function AdminPage({ activeTab, onCountsChange }) {
               Onboarded Advertisers ({advertisers.length})
             </h1>
             <p className="text-sm text-slate-500 mt-0.5">
-              Search registered brands by brand name, email, or assigned standee
-              venue.
+              Create login credentials for vetted advertisers and monitor their
+              active standee campaigns.
             </p>
           </div>
 
-          <div className="relative w-full md:w-80">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={advertiserSearch}
-              onChange={(e) => setAdvertiserSearch(e.target.value)}
-              placeholder="Search brand, email, or venue..."
-              className="w-full bg-white border border-slate-300 rounded-xl pl-10 pr-4 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-[#4F46E5] shadow-2xs"
-            />
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+            <div className="relative w-full sm:w-72">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={advertiserSearch}
+                onChange={(e) => setAdvertiserSearch(e.target.value)}
+                placeholder="Search brand, email, or venue..."
+                className="w-full bg-white border border-slate-300 rounded-xl pl-10 pr-4 py-2 text-sm text-slate-900 focus:outline-none focus:border-[#4F46E5] shadow-2xs"
+              />
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                setShowCreateAdvertiser(!showCreateAdvertiser);
+                setAdvFormError("");
+                if (!showCreateAdvertiser && !newAdvPassword) {
+                  generateTempPassword();
+                }
+              }}
+              className="inline-flex items-center justify-center gap-1.5 bg-[#4F46E5] hover:bg-indigo-700 text-white font-semibold px-4 py-2.5 rounded-xl text-xs shadow-2xs transition cursor-pointer shrink-0"
+            >
+              <UserPlus className="w-4 h-4" />
+              Create Advertiser Account
+            </button>
           </div>
         </div>
 
+        {/* Admin-Only Advertiser Provisioning Card */}
+        {showCreateAdvertiser && (
+          <div className="bg-white border border-indigo-200 rounded-2xl p-6 shadow-2xs space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-base font-extrabold text-slate-900">
+                  Create New Advertiser Account
+                </h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Public signups are disabled. Create an account here and share
+                  the credentials with the client.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowCreateAdvertiser(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form
+              onSubmit={handleCreateAdvertiser}
+              className="grid grid-cols-1 md:grid-cols-4 gap-3 items-end"
+            >
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                  Brand / Company Name
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g., MuscleBlaze Jaipur"
+                  value={newBrandName}
+                  onChange={(e) => setNewBrandName(e.target.value)}
+                  className="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-[#4F46E5]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                  Advertiser Login Email
+                </label>
+                <input
+                  type="email"
+                  required
+                  placeholder="marketing@brand.com"
+                  value={newAdvEmail}
+                  onChange={(e) => setNewAdvEmail(e.target.value)}
+                  className="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-[#4F46E5]"
+                />
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-[11px] font-semibold text-slate-700">
+                    Temporary Password
+                  </label>
+                  <button
+                    type="button"
+                    onClick={generateTempPassword}
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#4F46E5] hover:underline cursor-pointer"
+                  >
+                    <RefreshCw className="w-3 h-3" /> Generate
+                  </button>
+                </div>
+                <input
+                  type="text"
+                  required
+                  minLength={6}
+                  placeholder="Min 6 characters"
+                  value={newAdvPassword}
+                  onChange={(e) => setNewAdvPassword(e.target.value)}
+                  className="w-full font-mono border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-[#4F46E5]"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={creatingAdv}
+                className="bg-slate-900 hover:bg-slate-800 text-white font-semibold py-2 px-4 rounded-xl text-xs cursor-pointer disabled:opacity-50"
+              >
+                {creatingAdv ? "Creating Account..." : "Create Account"}
+              </button>
+            </form>
+
+            {advFormError && (
+              <div className="text-xs font-medium bg-rose-50 text-rose-700 border border-rose-200 rounded-xl p-3">
+                {advFormError}
+              </div>
+            )}
+
+            {createdCredentials && (
+              <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div className="space-y-1">
+                  <div className="text-xs font-bold text-emerald-900 flex items-center gap-1.5">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                    Advertiser Account Created for{" "}
+                    {createdCredentials.brandName}
+                  </div>
+                  <div className="text-xs text-emerald-800 font-mono">
+                    Email: <strong>{createdCredentials.email}</strong> •
+                    Password: <strong>{createdCredentials.password}</strong>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleCopyCredentials}
+                  className="inline-flex items-center gap-1.5 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold px-3.5 py-2 rounded-xl cursor-pointer shrink-0 self-start sm:self-auto"
+                >
+                  <Copy className="w-3.5 h-3.5" />
+                  {copiedCreds ? "Copied!" : "Copy Credentials"}
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
         {filteredAdvertisers.length === 0 ? (
           <div className="bg-white border border-slate-200 rounded-2xl p-12 text-center text-sm text-slate-400">
-            No advertisers match "{advertiserSearch}".
+            {advertiserSearch
+              ? `No advertisers match "${advertiserSearch}".`
+              : 'No advertisers onboarded yet. Click "Create Advertiser Account" above to add your first brand.'}
           </div>
         ) : (
           <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-2xs">
@@ -400,7 +606,7 @@ export default function AdminPage({ activeTab, onCountsChange }) {
             Moderation & Client Requests ({actionQueue.length})
           </h1>
           <p className="text-sm text-slate-500 mt-1">
-            Review new 9:16 uploads as well as advertiser requests to make
+            Review new creative uploads as well as advertiser requests to make
             creatives inactive or delete them.
           </p>
         </div>
@@ -527,7 +733,7 @@ export default function AdminPage({ activeTab, onCountsChange }) {
     );
   }
 
-  /* ==================== TAB 3: APPROVED LIBRARY (WITH REMOVE BUTTON) ==================== */
+  /* ==================== TAB 3: APPROVED LIBRARY ==================== */
   if (activeTab === "approved") {
     const approvedList = creatives.filter(
       (c) => c.approval_status === "approved",
@@ -636,7 +842,6 @@ export default function AdminPage({ activeTab, onCountsChange }) {
           Back to All Standees
         </button>
 
-        {/* Screen Header & Two-Signal Power/Wi-Fi Status Banner */}
         <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-2xs flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <div className="flex items-start gap-4">
             <div className="w-12 h-12 rounded-xl bg-indigo-50 text-[#4F46E5] flex items-center justify-center shrink-0">
@@ -676,7 +881,6 @@ export default function AdminPage({ activeTab, onCountsChange }) {
           </div>
         </div>
 
-        {/* 8-Slot Loop Strip */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-8 gap-3">
           {Array.from({ length: TOTAL_SLOTS }, (_, idx) => idx + 1).map(
             (slotNum) => {

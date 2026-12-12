@@ -4,14 +4,12 @@ import { isAdminUser } from "./lib/constants";
 import Navbar from "./components/Navbar";
 import BrandLogo from "./components/BrandLogo";
 import LoginPage from "./pages/LoginPage";
-import SignupPage from "./pages/SignupPage";
 import AdvertiserPage from "./pages/AdvertiserPage";
 import AdminPage from "./pages/AdminPage";
 
 export default function App() {
   const [session, setSession] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [authView, setAuthView] = useState("login");
   const [isRecovering, setIsRecovering] = useState(false);
   const [newPassword, setNewPassword] = useState("");
   const [recoveryMsg, setRecoveryMsg] = useState("");
@@ -105,11 +103,7 @@ export default function App() {
   }
 
   if (!session) {
-    return authView === "signup" ? (
-      <SignupPage onSwitchToLogin={() => setAuthView("login")} />
-    ) : (
-      <LoginPage onSwitchToSignup={() => setAuthView("signup")} />
-    );
+    return <LoginPage />;
   }
 
   const admin = isAdminUser(session.user.email);
