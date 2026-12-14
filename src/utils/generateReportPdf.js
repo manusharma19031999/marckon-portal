@@ -472,7 +472,7 @@ export function generateCreativeReportPdf({ creative, logs, brandEmail }) {
       <!-- Venue Breakdown Table -->
       <div class="section-header">
         <h3 class="section-title">Venue-by-Venue Standee Execution Breakdown</h3>
-        <span class="section-note">43″ Portrait Full HD Standees</span>
+        <span class="section-note">Full HD Portrait Screens</span>
       </div>
 
       <table>
